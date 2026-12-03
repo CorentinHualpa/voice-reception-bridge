@@ -44,7 +44,7 @@ import { ulaw8kToPcm16, pcm16ToUlaw8k, ulawDecodeSample, ulawEncodeSample } from
 import { creerAmbiance, listerAmbiances, telechargerWav } from "./lib/ambiance.js";
 import { creerDoublure } from "./lib/doublure.js";
 import { jetonEleven, urlRealtimeEleven, sansBalisesEleven, creerPartNouvelle } from "./lib/eleven-realtime.js";
-import { PARASITE_RE, peutEtreParasite } from "./lib/parasite.js";
+import { PARASITE_RE, peutEtreParasite, peutEtreCorrige, retirerCorrige } from "./lib/parasite.js";
 import { estRelecture, estQuestionEmail, partSure, parleDeLaVille } from "./lib/relecture.js";
 import { configLectureEleven, creerLectureEleven } from "./lib/lecture-eleven.js";
 import { saluerSelonHeure } from "./lib/accueil.js";
@@ -1075,6 +1075,9 @@ wss.on("connection", (twilio, requete) => {
   // Le debut de chaque reponse est RETENU tant qu'il peut encore etre un mot parasite (voir PARASITE_RE), un ou deux
   // jetons, puis part a la lecture d'un bloc : une reponse qui n'est QUE ce mot n'est jamais dite (terminerReponse).
   let tamponParasite = { seq: -1, texte: "", libere: true };
+  // La note de tour a dit que le client CONFIRME l'adresse relue : la reponse suivante perd son « C'est corrigé, merci. »
+  // (voir lib/parasite.js, retirerCorrige). Consomme par la premiere reponse qui suit.
+  let corrigeAretirer = false;
   let parasitesDeSuite = 0;
   // RELECTURE UNIQUE (voir lib/relecture.js) : une premiere relecture de l'email a ete DITE. Tant que la fenetre est
   // ouverte, chaque reponse part a la lecture avec un temps de retard (partSure) et une deuxieme relecture n'est
@@ -1090,8 +1093,16 @@ wss.on("connection", (twilio, requete) => {
     console.log(`[relecture] reponse n°${respSeq} : nouvelle question ou relecture sur l'email jamais lue, « ${RELECTURE_UNIQUE} » a la place ${t()} sid=${callSid}`);
   }
   function envoyerTexteLecture(delta) {
-    if (tamponParasite.seq !== respSeq) tamponParasite = { seq: respSeq, texte: "", libere: false, envoye: 0, garde: Boolean(RELECTURE_UNIQUE) && relecture.ouverte };
+    if (tamponParasite.seq !== respSeq) { tamponParasite = { seq: respSeq, texte: "", libere: false, envoye: 0, garde: Boolean(RELECTURE_UNIQUE) && relecture.ouverte, corrige: corrigeAretirer }; corrigeAretirer = false; }
     if (relectureRemplacee === respSeq) return; // relecture remplacee : la suite de son texte n'est jamais lue
+    if (tamponParasite.corrige) { // retenu tant que le debut peut encore devenir « C'est corrigé, merci. », puis retire
+      const b = tamponParasite;
+      b.texte += delta;
+      if (peutEtreCorrige(b.texte)) return;
+      b.corrige = false; b.corrigeRetire = b.texte !== retirerCorrige(b.texte);
+      if (b.corrigeRetire) console.log(`[corrige] « C'est corrigé » retire apres une confirmation de l'email ${t()} sid=${callSid}`);
+      delta = retirerCorrige(b.texte); b.texte = "";
+    }
     if (tamponParasite.garde) {
       const b = tamponParasite;
       b.texte += delta;
@@ -1109,6 +1120,10 @@ wss.on("connection", (twilio, requete) => {
   }
   function libererTamponLecture() {
     if (tamponParasite.seq !== respSeq || relectureRemplacee === respSeq) return;
+    if (tamponParasite.corrige) { // toute la reponse tenait dans le debut retenu
+      const b = tamponParasite;
+      b.corrige = false; b.corrigeRetire = b.texte !== retirerCorrige(b.texte); b.texte = retirerCorrige(b.texte);
+    }
     if (tamponParasite.garde) { // fenetre de la relecture unique : le reste retenu part, ou la reponse est remplacee
       const b = tamponParasite;
       if (estRelecture(b.texte) || estQuestionEmail(b.texte)) { remplacerRelecture(); return; }
@@ -1276,6 +1291,7 @@ wss.on("connection", (twilio, requete) => {
     // Pas de note sur une relance apres outil : elle doit d'abord donner le resultat de l'outil.
     if (NOTE_DE_TOUR && nouveau && !relanceOutilDemandee) {
       const note = noteDeTour({ nouveau, dialog });
+      corrigeAretirer = Boolean(note && note.includes("CONFIRME l'adresse"));
       if (note) {
         grok.send(JSON.stringify({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text: note }] } }));
         console.log(`[note] avant la reponse : ${note.slice(0, 300)} ${t()} sid=${callSid}`);
@@ -1487,6 +1503,7 @@ wss.on("connection", (twilio, requete) => {
     // Le filtre des balises passe aussi sur la reponse ENTIERE : une balise coupee entre deux morceaux du flux
     // (« [Dés » puis « olé] ») echappe au filtre applique morceau par morceau.
     agentBuf = sansBalises(agentBuf).replace(/^\s+/, "");
+    if (tamponParasite.seq === respSeq && tamponParasite.corrigeRetire) agentBuf = retirerCorrige(agentBuf);
     if (agentBuf.trim()) consommerEntreeClient();
     const texteReponse = agentBuf;
     // Eleven : l'au revoir a-t-il ete dit en ENTIER (voir end_call dans executerOutils) ? Un au revoir coupe par le client ne compte pas.

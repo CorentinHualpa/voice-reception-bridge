@@ -30,3 +30,13 @@ ok(!PARASITE_RE.test("analysis du besoin"), "une vraie phrase qui commence par l
 ok(!PARASITE_RE.test("Finalement, je note."), "« Finalement » n'est pas parasite");
 
 console.log(`\n${n} cas ok`);
+
+// 03/12/2026 : « C'est corrigé, merci. » retire apres un oui a la relecture de l'email.
+import { peutEtreCorrige, retirerCorrige } from "../lib/parasite.js";
+const okC = (v, m) => { if (!v) throw new Error(m); console.log("ok -", m); };
+okC(["", "C", "C'est", "C'est corr", "C'est corrigé", "C'est corrigé, mer", " C’est corrigé, merci."].every(peutEtreCorrige), "les debuts de la phrase sont retenus");
+okC(!peutEtreCorrige("C'est noté") && !peutEtreCorrige("Vous êtes") && !peutEtreCorrige("C'est corrigé, merci. Vous"), "le reste part");
+okC(retirerCorrige("C'est corrigé, merci. Vous êtes dans quelle ville, s'il vous plaît ?") === "Vous êtes dans quelle ville, s'il vous plaît ?", "la phrase est retiree, la question reste");
+okC(retirerCorrige("C'est corrigé. Vous êtes dans quelle ville ?") === "Vous êtes dans quelle ville ?", "sans merci aussi");
+okC(retirerCorrige("Vous êtes dans quelle ville ?") === "Vous êtes dans quelle ville ?", "rien a retirer");
+okC(retirerCorrige("C'est noté, merci.") === "C'est noté, merci.", "« c'est noté » reste");
