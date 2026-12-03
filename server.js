@@ -53,6 +53,7 @@ import { noteDeTour } from "./lib/note-de-tour.js";
 import { lireAgences, agenceDeLigne, consigneAgence, champsAppelee } from "./lib/agences.js";
 import { creerFinDeTour } from "./lib/fin-de-tour.mjs";
 import { OUTILS_DE_COMMANDE, consigneClotureCommande, createPizzeria } from "./lib/pizzeria.js";
+import { lectureNumero, consigneNumero } from "./lib/numero-lu.js";
 import {
   chargerSession,
   dalevozActif,
@@ -2283,8 +2284,7 @@ wss.on("connection", (twilio, requete) => {
       : new WebSocket(`wss://api.x.ai/v1/realtime?model=${modele}`, [`xai-client-secret.${token}`]);
 
     grok.on("open", () => {
-      const callerFr = frPhone(fromNumber);
-      const callerSpoken = callerFr ? frPhoneSpoken(callerFr) : "";
+      const numeroLu = lectureNumero(fromNumber, frPhoneSpoken);
       const instructionsBase = sessionDV?.instructions || RECEPTION_PROMPT;
       // LA CARTE DANS LA SESSION (16/09/2026). Branche sur Dale Voz, l'agent cherchait chaque question sur les
       // pizzas dans la base de connaissance : « Je vais vérifier ça pour vous », un outil, puis une seconde
@@ -2300,7 +2300,7 @@ wss.on("connection", (twilio, requete) => {
       const contexte = [
         profilLocal ? pizzeria.contexteAppel() : "",
         consigneAgence(agenceDeLigne(AGENCES, toNumber)),
-        callerFr ? `Le client appelle depuis le numéro ${callerFr}. Quand tu lui relis ce numéro à voix, tu prononces EXACTEMENT ceci, mot pour mot, sans le recalculer ni changer un seul groupe : « ${callerSpoken} ». C'est son numéro de rappel par défaut, tu le connais déjà.` : "",
+        consigneNumero(numeroLu),
         carteAjoutee,
         ENCHAINER_PAR_QUESTION ? "Au téléphone, un silence de ta part laisse le client dans le vide. Ne termine jamais une réponse sur une simple confirmation (« Oui, vingt-deux heures est possible. ») : enchaîne dans la même réponse sur l'étape suivante, par une question. Seul l'au revoir final ne pose pas de question." : "",
         EVITER_FIN_SUR_QUESTION ? "Au téléphone, ta voix avale la fin d'une réponse qui se termine sur une question. Ne finis donc jamais sur le point d'interrogation : après ta question, ajoute toujours deux ou trois mots, variés d'une fois sur l'autre (« Je vous écoute. », « Dites-moi. », « Prenez votre temps. »)." : "",
