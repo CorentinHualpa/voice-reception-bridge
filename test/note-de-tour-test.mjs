@@ -50,3 +50,16 @@ ok([avantRelecture, apresConfirmation, apresVille].every((x) => !x.includes(CADR
 ok(apresVille.startsWith("(SYSTEME :") && apresVille.endsWith(")"), "meme forme que les autres messages systeme du pont");
 
 console.log(`\n${n} verifications passees`);
+
+// 03/12/2026 : extension de l'email et « oui » apres la relecture (tests Dany v21).
+import { extensionEmail, estOui } from "../lib/note-de-tour.js";
+const cas = [["lucas.bernard@free.fr.", "fr"], ["jean.moreau@orange.fr", "fr"], ["ahmed point benali arobase gmail point com", "com"], ["john.smith@gmail.com.", "com"], ["john dot smith at gmail dot com", "com"], ["contact@bertin.co.uk", "uk"], ["Paul Girard.", null], ["Argenteuil.", null], ["je suis à Paris", null]];
+for (const [p, e] of cas) ok(extensionEmail(p) === e, `extension de « ${p} » = ${e} (lu : ${extensionEmail(p)})`);
+const filRelu = [{ who: "Agent", msg: "Je vous épelle pour vérifier : L, U, C, A, S, point, B, E, R, N, A, R, D, arobase free point fr. C'est bien ça ?" }];
+ok(/point fr/.test(noteDeTour({ nouveau: "lucas.bernard@free.fr.", dialog: [] })), "la note donne l'extension dite");
+ok(/CONFIRME l'adresse/.test(noteDeTour({ nouveau: "Oui, c'est ça.", dialog: filRelu })), "« Oui, c'est ça » apres la relecture = confirmation");
+ok(/CONFIRME l'adresse/.test(noteDeTour({ nouveau: "Yes, that's right.", dialog: filRelu })), "« Yes, that's right » = confirmation");
+ok(!/CONFIRME/.test(noteDeTour({ nouveau: "Non, avec un Z à la fin.", dialog: filRelu })), "une correction n'est pas une confirmation");
+ok(!/CONFIRME/.test(noteDeTour({ nouveau: "Oui.", dialog: [{ who: "Agent", msg: "Vous êtes dans quelle ville ?" }] })), "un oui hors relecture ne declenche rien");
+ok(estOui("Ouais, parfait.") && !estOui("Non.") && !estOui("Oui mais non, avec deux L"), "estOui");
+console.log(`\n${n} verifications passees (avec le lot du 03/12)`);
