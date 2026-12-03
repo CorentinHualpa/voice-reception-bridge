@@ -2621,7 +2621,7 @@ wss.on("connection", (twilio, requete) => {
         case "conversation.item.input_audio_transcription.completed":
           if (e.type.endsWith(".completed")) cumulerUsageTranscription(e.usage);
           // Eleven ne consomme pas son tampon d'entree : la transcription reprend TOUT l'appel. On ne garde que le neuf.
-          if (CERVEAU_ELEVEN && typeof e.transcript === "string") e = { ...e, transcript: partNouvelleEleven(e.transcript) };
+          if (CERVEAU_ELEVEN && typeof e.transcript === "string") e = { ...e, transcript: partNouvelleEleven(e.transcript, e.item_id) };
           if (process.env.JOURNAL_DIALOGUE === "1") console.log(`[transcription] ${e.type.split(".").pop()} item=${e.item_id} ligne=${tourClient ? tourClient.idx : "aucune"} « ${e.transcript} » ${t()}`);
           noterEntreeClient(e.item_id, e.transcript);
           noterTranscription(e.item_id, e.transcript, false); // cumulatif ou final : remplace le morceau
