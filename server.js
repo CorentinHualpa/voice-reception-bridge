@@ -16,6 +16,7 @@
 //   RECAP_EXCLURE      numeros appelants de test (E.164, virgules) : leurs appels n'envoient pas de recap
 //   RECAP_APPEL_EN_ABSENCE  "1" : un appel sans parole part aussi au recap (sans_parole, duree_s) ; Dany
 //   EVITER_FIN_SUR_QUESTION  "0" retire la consigne « ne finis jamais sur une question » (defaut : posee)
+//   ENCHAINER_PAR_QUESTION   "0" retire la consigne « enchaine toujours par une question » (defaut : posee ; Dany : 0)
 //   PROMPT_FILE        fichier du prompt (si RECEPTION_PROMPT absent). {{CARTE}} y est remplace par la carte.
 //   CLOSING_REGEX      phrase de cloture qui arme le raccrochage (defaut "remercie pour votre appel")
 //   AGENT_TOOLS        "pizzeria" active les outils de prise de commande (voir lib/pizzeria.js)
@@ -122,6 +123,11 @@ const RECAP_APPEL_EN_ABSENCE = process.env.RECAP_APPEL_EN_ABSENCE === "1";
 // La voix de Grok avalait la fin des questions (Palazzo, voix feminines) ; avec la voix leo de Dany, jamais, et une
 // confirmation d'email suivie de « Je vous écoute. » sonne faux. Posee par defaut, EVITER_FIN_SUR_QUESTION=0 la retire.
 const EVITER_FIN_SUR_QUESTION = process.env.EVITER_FIN_SUR_QUESTION !== "0";
+// « Enchaine toujours par une question » (Palazzo, 16/09/2026 : « Oui, vingt-deux heures est possible. » puis le vide).
+// Dany (Motralec, 03/12/2026) : cette consigne contredisait son prompt (« une reponse peut se terminer sans question ») et
+// lui faisait redire « Vous appelez pour quel sujet ? » ou « autre question ? » apres la reponse, y compris apres le
+// « merci » de l'appelant (2 appels sur 3). Posee par defaut, ENCHAINER_PAR_QUESTION=0 la retire.
+const ENCHAINER_PAR_QUESTION = process.env.ENCHAINER_PAR_QUESTION !== "0";
 const AGENT_SPEAKING_MAX_MS = Number(process.env.AGENT_SPEAKING_MAX_MS || 12000); // filet anti-surdite si le mark de fin de parole se perd ; un recapitulatif de commande depasse 12 s
 const MAX_RELANCES_OUTILS = 4;
 const BARGE_IN_DEFAUT = process.env.BARGE_IN === "1"; // repli quand l'agent ne vient pas de Dale Voz (voir le handler media)
@@ -2296,7 +2302,7 @@ wss.on("connection", (twilio, requete) => {
         consigneAgence(agenceDeLigne(AGENCES, toNumber)),
         callerFr ? `Le client appelle depuis le numéro ${callerFr}. Quand tu lui relis ce numéro à voix, tu prononces EXACTEMENT ceci, mot pour mot, sans le recalculer ni changer un seul groupe : « ${callerSpoken} ». C'est son numéro de rappel par défaut, tu le connais déjà.` : "",
         carteAjoutee,
-        "Au téléphone, un silence de ta part laisse le client dans le vide. Ne termine jamais une réponse sur une simple confirmation (« Oui, vingt-deux heures est possible. ») : enchaîne dans la même réponse sur l'étape suivante, par une question. Seul l'au revoir final ne pose pas de question.",
+        ENCHAINER_PAR_QUESTION ? "Au téléphone, un silence de ta part laisse le client dans le vide. Ne termine jamais une réponse sur une simple confirmation (« Oui, vingt-deux heures est possible. ») : enchaîne dans la même réponse sur l'étape suivante, par une question. Seul l'au revoir final ne pose pas de question." : "",
         EVITER_FIN_SUR_QUESTION ? "Au téléphone, ta voix avale la fin d'une réponse qui se termine sur une question. Ne finis donc jamais sur le point d'interrogation : après ta question, ajoute toujours deux ou trois mots, variés d'une fois sur l'autre (« Je vous écoute. », « Dites-moi. », « Prenez votre temps. »)." : "",
         TYPO_COLLEE ? CONSIGNE_PONCTUATION : "",
         reprise ? consigneReprise(reprise) : "",
