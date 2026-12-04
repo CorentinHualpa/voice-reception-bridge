@@ -133,7 +133,7 @@ ok(!/simple question/.test(noteDeTour({ nouveau: "Hello, can you say that in Eng
 ok(!/simple question/.test(noteDeTour({ nouveau: "Vous avez des pompes Grundfos en stock ?", dialog: accueil })), "question de stock (Cas B) : pas la note de question simple");
 ok(!/simple question/.test(noteDeTour({ nouveau: "Est-ce que Damien est là ?", dialog: accueil })) && tri("Est-ce que Damien est là ?") === "cas_c", "« Damien est la ? » = Cas C, pas une simple question");
 const noteCand = noteDeTour({ nouveau: "Kevin Petit.", dialog: [...accueil, { who: "Client", msg: "J'appelle pour une candidature." }] });
-ok(/commence directement par « Un conseiller vous rappellera au\.\.\. »/.test(noteCand), "Cas C : la lecture du numero ne commence pas par « Je transmets »");
+ok(/ta reponse est seulement : « C'est noté\. Un conseiller vous rappellera au/.test(noteCand) && /ta cloture commence par « Je transmets/.test(noteCand), "Cas C : la lecture du numero ne commence pas par « Je transmets »");
 ok(!/Ta lecture du numero/.test(noteDeTour({ nouveau: "Oui, c'est ça.", dialog: [...accueil, { who: "Client", msg: "J'appelle pour une candidature." }, { who: "Agent", msg: "Je transmets votre message à l'équipe. Un conseiller vous rappellera au zéro six. C'est bien ça ?" }] })), "deja transmis : plus de consigne de lecture");
 console.log(`\n${n} verifications passees (avec le lot v25)`);
 

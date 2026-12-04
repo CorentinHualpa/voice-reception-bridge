@@ -49,6 +49,7 @@ import { estRelecture, estQuestionEmail, partSure, parleDeLaVille } from "./lib/
 import { configLectureEleven, creerLectureEleven } from "./lib/lecture-eleven.js";
 import { saluerSelonHeure, consigneFinAppel } from "./lib/accueil.js";
 import { consigneReouverture, reponseJourDemande } from "./lib/reouverture.js";
+import { debutRedite } from "./lib/redite-interne.js";
 import { lignesEcrites } from "./lib/fil.js";
 import { creerGardeCredits } from "./lib/garde-credits.js";
 import { noteDeTour, marquesDesInstructions, phraseMauvaisNumero } from "./lib/note-de-tour.js";
@@ -934,6 +935,7 @@ wss.on("connection", (twilio, requete) => {
   let audioReponseOctets = 0, debutReponseMs = 0; // audio mu-law envoye a Twilio pour la reponse en cours (8000 octets = 1 s)
   let premierSon = false, finParoleClientMs = 0; // mesure de la latence percue par l'appelant
   let reponseCoupee = 0;                        // reponse dont l'audio restant est jete
+  let rediteInterne = 0;                        // reponse arretee parce qu'elle redisait une de ses phrases (lib/redite-interne.js)
   // Eleven (21/10/2026, appel de Coq chez Chiara) : apres une coupure de parole il cree parfois, tout seul, des reponses que
   // le pont n'a pas demandees ; l'une d'elles a appele end_call sans un mot et raccroche au nez du client.
   let derniereCoupureMs = 0, reponseSpontanee = false;
@@ -1191,6 +1193,16 @@ wss.on("connection", (twilio, requete) => {
     // Eleven cadence sa voix en temps reel : sans arret, la reponse coupee dure encore plusieurs secondes cote modele, la voix du
     // client reste retenue d'autant (banc du 20/10 : audio total 33 s) et le response.create suivant est refuse.
     if (CERVEAU_ELEVEN) arreterReponseModele();
+  }
+  // Redite dans la meme reponse : le texte garde s'arrete avant la redite, le son de la suite n'est plus livre (le son deja
+  // parti, qui finit la premiere phrase, se joue), et le modele arrete de parler. La reponse finit ensuite normalement
+  // (finReponseGrok) : console, recap, cloture et raccrochage voient la phrase une seule fois.
+  function couperRediteInterne(i) {
+    const redit = agentBuf.slice(i).trim();
+    agentBuf = agentBuf.slice(0, i).trimEnd();
+    rediteInterne = respSeq;
+    console.log(`[redite] reponse n°${respSeq} : « ${redit.slice(0, 60)} » repris dans la meme reponse, la suite est coupee ${t()} sid=${callSid}`);
+    arreterReponseModele();
   }
   // Arrete la reponse que le modele est en train de dire. Eleven Realtime : `response.cancel` relance une reponse qui reste
   // ouverte, `output_audio_buffer.clear` arrete celle-ci en ~200 ms (response.done « cancelled ») sans rien relancer.
@@ -1456,7 +1468,8 @@ wss.on("connection", (twilio, requete) => {
       else { anticipation.etat = "finie"; anticipation.fin = e; reponseActive = false; }
       return;
     }
-    if (e.response?.status === "cancelled") { // le pont n'annule qu'une anticipation : reliquat d'une annulation deja soldee
+    // Arretee pour une redite (couperRediteInterne) : ce qui a ete dit avant la redite est une reponse complete.
+    if (e.response?.status === "cancelled" && respSeq !== rediteInterne) { // le pont n'annule qu'une anticipation : reliquat d'une annulation deja soldee
       console.log(`[reponse] n°${respSeq} statut=cancelled (reliquat) ${t()} sid=${callSid}`);
       reponseActive = false; generation = false; pendingCalls = []; agentBuf = "";
       lacherRetenue();
@@ -1467,7 +1480,7 @@ wss.on("connection", (twilio, requete) => {
   // Tout le son d'une reponse de la primaire passe ici, qu'il vienne de Grok ou d'ElevenLabs : memes gardes,
   // meme retenue pendant une anticipation.
   function livrerSonPrimaire(ulaw, marque = respSeq) {
-    if (marque !== respSeq || respSeq === reponseCoupee || respSeq === primaireJetee) return;
+    if (marque !== respSeq || respSeq === reponseCoupee || respSeq === primaireJetee || respSeq === rediteInterne) return;
     if (anticipation) { // la fin du tour n'est pas confirmee : le son attend
       if (!anticipation.annulee) { if (!anticipation.pretA) anticipation.pretA = Date.now(); anticipation.audio.push(ulaw); }
       return;
@@ -2477,7 +2490,13 @@ wss.on("connection", (twilio, requete) => {
         case "response.output_audio_transcript.delta":
           if (reponseSpontanee) break;
           if (respSeq === primaireJetee) break; // reponse doublee : son texte n'est pas dit
-          if (e.delta) { agentBuf += sansBalises(e.delta); if (CLOSING_RE.test(agentBuf)) noterCloture(); }
+          if (respSeq === rediteInterne) break; // la suite d'une phrase redite ne s'ecrit plus
+          if (e.delta) {
+            agentBuf += sansBalises(e.delta);
+            // Redite dans la meme reponse (v28) : la suite est coupee, voir lib/redite-interne.js.
+            if (CERVEAU_ELEVEN && !lectureActive()) { const i = debutRedite(agentBuf); if (i > 0) { couperRediteInterne(i); break; } }
+            if (CLOSING_RE.test(agentBuf)) noterCloture();
+          }
           if (e.delta && lectureActive() && fluxPrimaire?.marque === respSeq && respSeq !== reponseCoupee && respSeq !== primaireJetee
             && !(DOUBLURE_TEST_MS && doublure && Date.now() - debutReponseMs < DOUBLURE_TEST_MS)) { // banc : la primaire muette
             // La primaire a du texte : c'est elle qui parlera, la doublure n'a plus d'objet (en mode Grok, c'est
