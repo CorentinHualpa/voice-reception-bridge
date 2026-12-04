@@ -60,7 +60,7 @@ ok(/point fr/.test(noteDeTour({ nouveau: "lucas.bernard@free.fr.", dialog: [] })
 ok(/CONFIRME l'adresse/.test(noteDeTour({ nouveau: "Oui, c'est ça.", dialog: filRelu })), "« Oui, c'est ça » apres la relecture = confirmation");
 ok(/CONFIRME l'adresse/.test(noteDeTour({ nouveau: "Yes, that's right.", dialog: filRelu })), "« Yes, that's right » = confirmation");
 ok(!/CONFIRME/.test(noteDeTour({ nouveau: "Non, avec un Z à la fin.", dialog: filRelu })), "une correction n'est pas une confirmation");
-ok(!/CONFIRME/.test(noteDeTour({ nouveau: "Oui.", dialog: [{ who: "Agent", msg: "Vous êtes dans quelle ville ?" }] })), "un oui hors relecture ne declenche rien");
+ok(!/CONFIRME l'adresse/.test(noteDeTour({ nouveau: "Oui.", dialog: [{ who: "Agent", msg: "Vous êtes dans quelle ville ?" }] })), "un oui hors relecture ne parle pas de l'adresse");
 ok(estOui("Ouais, parfait.") && !estOui("Non.") && !estOui("Oui mais non, avec deux L"), "estOui");
 console.log(`\n${n} verifications passees (avec le lot du 03/12)`);
 
@@ -80,3 +80,43 @@ const noteKsb = noteDeTour({ nouveau: "Argenteuil.", dialog: [{ who: "Client", m
 ok(/« KSB et Alim »/.test(noteKsb) && /tels quels/.test(noteKsb), "la note redonne la reference dite plusieurs tours plus tot");
 ok(!/Marque ou reference/.test(noteDeTour({ nouveau: "Argenteuil.", dialog: [], marques })), "pas de phrase de marque sans marque");
 console.log(`\n${n} verifications passees (avec les marques)`);
+
+// 04/12/2026 : tri de l'appel et redites, dits par la note (seul canal qui agit sous CERVEAU=eleven).
+import { phraseMauvaisNumero, triAppel } from "../lib/note-de-tour.js";
+const consignes = "- Mauvais numéro ou annulation : tu dis où il est appelé, sans rien lui demander (« Non, vous êtes chez Motralec. »), et tu t'arrêtes là.";
+const mn = phraseMauvaisNumero(consignes);
+egal(mn, "Non, vous êtes chez Motralec.", "phrase du mauvais numero lue dans les consignes");
+ok(phraseMauvaisNumero("rien") === null, "pas de phrase sans consigne");
+const accueil = [{ who: "Agent", msg: "Bonjour, bienvenue chez Motralec. Je suis Dany. Vous appelez pour quel sujet?" }];
+const tri = (phrase, clients = [], agent = accueil) => triAppel({ phrase, clients, agent: agent.map((l) => l.msg), mauvaisNumero: mn });
+egal(tri("Allô ? C'est bien la pizzeria ?"), "mauvais_numero", "« C'est bien la pizzeria ? » = mauvais numero");
+egal(tri("Ah pardon, je me suis trompée de numéro."), "mauvais_numero", "« je me suis trompee » = mauvais numero");
+egal(tri("Allô, c'est bien Motralec ?"), null, "« c'est bien Motralec ? » = bon numero");
+egal(tri("C'est bien le SAV ?"), null, "« c'est bien le SAV ? » = bon numero");
+egal(tri("C'est bien l'agence d'Herblay ?"), null, "« l'agence d'Herblay ? » = bon numero");
+egal(tri("C'est bien le magasin de pompes ?"), null, "une question sur nos produits = bon numero");
+egal(tri("Bonjour, Julie de la société Énergie Plus. Je voudrais vous présenter nos offres d'électricité pour les professionnels."), "demarchage", "offres d'electricite = demarchage");
+egal(tri("Julie Martin.", ["Je voudrais vous présenter nos offres."]), "demarchage", "le demarchage reste dit aux tours suivants");
+egal(tri("C'est pour notre rendez-vous de la semaine prochaine.", ["C'est Sophie Lambert de la société Hydrotech."]), "cas_c", "rendez-vous = Cas C");
+egal(tri("Je voudrais parler à Damien, s'il vous plaît."), "cas_c", "personne precise = Cas C");
+egal(tri("C'est au sujet d'une facture qui n'a pas été réglée."), "cas_c", "facture = Cas C");
+egal(tri("Je voudrais parler à un conseiller pour un devis."), null, "un conseiller pour un devis = Cas B");
+egal(tri("J'ai une facture pour une pompe en panne, il me faut une réparation."), null, "un besoin materiel l'emporte sur la facture");
+egal(tri("Jean Moreau.", ["je cherche une pompe KSB et Alim"]), null, "un lead ne recoit aucune note de tri");
+const noteMn = noteDeTour({ nouveau: "Allô ? C'est bien la pizzeria ?", dialog: accueil, mauvaisNumero: mn });
+ok(/exactement « Non, vous êtes chez Motralec\. »/.test(noteMn) && /aucune question/.test(noteMn), "la note du mauvais numero donne la phrase exacte");
+const noteDem = noteDeTour({ nouveau: "Bonjour, je voudrais vous présenter nos offres d'électricité.", dialog: accueil, mauvaisNumero: mn });
+ok(/demarchage/.test(noteDem) && /JAMAIS d'email ni de ville/.test(noteDem) && /n'inventes aucune regle/.test(noteDem), "la note du demarchage interdit email, ville et regle inventee");
+const filTransmis = [...accueil, { who: "Client", msg: "Je voudrais parler à Damien." }, { who: "Agent", msg: "Je transmets votre message à l'équipe. Un conseiller vous rappellera au zéro six. C'est bien ça ?" }];
+ok(/Deja dit : « Je transmets/.test(noteDeTour({ nouveau: "Oui.", dialog: filTransmis })), "« Je transmets » deja dit : la note interdit la redite");
+ok(!/Deja dit/.test(noteDeTour({ nouveau: "Oui.", dialog: accueil })), "pas de « deja dit » tant que la phrase n'a pas ete dite");
+const noteOuiMail = noteDeTour({ nouveau: "Oui, c'est ça.", dialog: filRelu });
+ok(/commence exactement par « C'est noté, merci\. »/.test(noteOuiMail) && !/corrige/i.test(noteOuiMail), "oui apres la relecture : la note dit quoi dire et ne nomme plus « c'est corrige »");
+ok(/CONFIRME ce que tu viens/.test(noteDeTour({ nouveau: "Oui, c'est bien ça.", dialog: [{ who: "Agent", msg: "Un conseiller vous rappellera au zéro six, douze. C'est bien ça?" }] })), "oui apres la lecture du numero = confirmation");
+ok(!/CONFIRME/.test(noteDeTour({ nouveau: "Oui.", dialog: [{ who: "Agent", msg: "Je note votre demande." }] })), "oui apres une phrase sans question : rien");
+console.log(`\n${n} verifications passees (avec le tri du 04/12)`);
+const apresMn = [...accueil, { who: "Client", msg: "Allô ? C'est bien la pizzeria ?" }, { who: "Agent", msg: "Non, vous êtes chez Motralec." }];
+egal(tri("Ah pardon, je me suis trompée. Au revoir.", ["Allô ? C'est bien la pizzeria ?"], apresMn), "mauvais_numero_fin", "l'excuse apres « Non, vous etes chez Motralec » = cloture courte");
+egal(tri("Ah pardon, je me suis trompée. Au revoir.", ["Allô ? C'est bien la pizzeria ?"], [...accueil, { who: "Agent", msg: "Non, ici c'est Motralec, une entreprise de distribution. Vous appelez pour quel sujet?" }]), "mauvais_numero_fin", "l'excuse apres une autre reponse = cloture courte aussi");
+ok(!/exactement « Non/.test(noteDeTour({ nouveau: "Ah pardon, je me suis trompée. Au revoir.", dialog: [...apresMn, { who: "Client", msg: "x" }].slice(0, 3), mauvaisNumero: mn })), "la cloture ne redit pas la phrase du mauvais numero");
+console.log(`\n${n} verifications passees (avec la fin du mauvais numero)`);
