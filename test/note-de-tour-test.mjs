@@ -120,3 +120,19 @@ egal(tri("Ah pardon, je me suis trompée. Au revoir.", ["Allô ? C'est bien la p
 egal(tri("Ah pardon, je me suis trompée. Au revoir.", ["Allô ? C'est bien la pizzeria ?"], [...accueil, { who: "Agent", msg: "Non, ici c'est Motralec, une entreprise de distribution. Vous appelez pour quel sujet?" }]), "mauvais_numero_fin", "l'excuse apres une autre reponse = cloture courte aussi");
 ok(!/exactement « Non/.test(noteDeTour({ nouveau: "Ah pardon, je me suis trompée. Au revoir.", dialog: [...apresMn, { who: "Client", msg: "x" }].slice(0, 3), mauvaisNumero: mn })), "la cloture ne redit pas la phrase du mauvais numero");
 console.log(`\n${n} verifications passees (avec la fin du mauvais numero)`);
+
+// 04/12/2026 (v25) : au revoir, simple question, place de « Je transmets ».
+const cloture = { who: "Agent", msg: "Toute l'équipe de Motralec vous remercie pour votre appel. Un conseiller va rapidement prendre contact avec vous. Très bonne soirée." };
+ok(/deja dite : tu reponds seulement « Au revoir »/.test(noteDeTour({ nouveau: "Merci, au revoir.", dialog: [...accueil, cloture] })), "au revoir apres la cloture : un seul « Au revoir »");
+ok(/cloture UNE seule fois, sans « au revoir »/.test(noteDeTour({ nouveau: "Merci, au revoir.", dialog: [...accueil, { who: "Agent", msg: "Nous ouvrons à huit heures." }] })), "au revoir avant la cloture : la cloture seule");
+ok(!/au revoir/i.test(noteDeTour({ nouveau: "Argenteuil.", dialog: accueil }).replace(/« Argenteuil\. »/, "")), "pas de note d'au revoir sans au revoir");
+const livreur = [...accueil, { who: "Client", msg: "Bonjour, je suis livreur. J'ai une palette pour vous. Il y a quelqu'un ?" }, { who: "Agent", msg: "Il est trois heures, l'agence est fermée." }];
+ok(/simple question : tu y reponds, puis tu t'arretes/.test(noteDeTour({ nouveau: "Ah d'accord. Et vous ouvrez à quelle heure demain ?", dialog: livreur })), "question du livreur : reponse seule, sans question en plus");
+ok(!/simple question/.test(noteDeTour({ nouveau: "Allô ? Oui, bonjour. J'ai eu un appel manqué de ce numéro.", dialog: accueil })), "« Allô ? » seul n'est pas une question");
+ok(!/simple question/.test(noteDeTour({ nouveau: "Hello, can you say that in English, please ?", dialog: accueil })), "demande d'anglais : pas la note de question simple");
+ok(!/simple question/.test(noteDeTour({ nouveau: "Vous avez des pompes Grundfos en stock ?", dialog: accueil })), "question de stock (Cas B) : pas la note de question simple");
+ok(!/simple question/.test(noteDeTour({ nouveau: "Est-ce que Damien est là ?", dialog: accueil })) && tri("Est-ce que Damien est là ?") === "cas_c", "« Damien est la ? » = Cas C, pas une simple question");
+const noteCand = noteDeTour({ nouveau: "Kevin Petit.", dialog: [...accueil, { who: "Client", msg: "J'appelle pour une candidature." }] });
+ok(/commence directement par « Un conseiller vous rappellera au\.\.\. »/.test(noteCand), "Cas C : la lecture du numero ne commence pas par « Je transmets »");
+ok(!/Ta lecture du numero/.test(noteDeTour({ nouveau: "Oui, c'est ça.", dialog: [...accueil, { who: "Client", msg: "J'appelle pour une candidature." }, { who: "Agent", msg: "Je transmets votre message à l'équipe. Un conseiller vous rappellera au zéro six. C'est bien ça ?" }] })), "deja transmis : plus de consigne de lecture");
+console.log(`\n${n} verifications passees (avec le lot v25)`);

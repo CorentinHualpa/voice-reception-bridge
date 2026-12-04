@@ -48,6 +48,7 @@ import { PARASITE_RE, peutEtreParasite, peutEtrePhrase, retirerPhrases, CORRIGE,
 import { estRelecture, estQuestionEmail, partSure, parleDeLaVille } from "./lib/relecture.js";
 import { configLectureEleven, creerLectureEleven } from "./lib/lecture-eleven.js";
 import { saluerSelonHeure, consigneFinAppel } from "./lib/accueil.js";
+import { consigneReouverture } from "./lib/reouverture.js";
 import { creerGardeCredits } from "./lib/garde-credits.js";
 import { noteDeTour, marquesDesInstructions, phraseMauvaisNumero } from "./lib/note-de-tour.js";
 import { lireAgences, agenceDeLigne, consigneAgence, champsAppelee } from "./lib/agences.js";
@@ -2324,6 +2325,7 @@ wss.on("connection", (twilio, requete) => {
         consigneAgence(agenceDeLigne(AGENCES, toNumber)),
         consigneNumero(numeroLu),
         consigneFinAppel(instructionsBase),
+        consigneReouverture(instructionsBase, agenceDeLigne(AGENCES, toNumber)),
         carteAjoutee,
         ENCHAINER_PAR_QUESTION ? "Au téléphone, un silence de ta part laisse le client dans le vide. Ne termine jamais une réponse sur une simple confirmation (« Oui, vingt-deux heures est possible. ») : enchaîne dans la même réponse sur l'étape suivante, par une question. Seul l'au revoir final ne pose pas de question." : "",
         EVITER_FIN_SUR_QUESTION ? "Au téléphone, ta voix avale la fin d'une réponse qui se termine sur une question. Ne finis donc jamais sur le point d'interrogation : après ta question, ajoute toujours deux ou trois mots, variés d'une fois sur l'autre (« Je vous écoute. », « Dites-moi. », « Prenez votre temps. »)." : "",
