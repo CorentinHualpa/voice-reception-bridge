@@ -44,10 +44,10 @@ import { ulaw8kToPcm16, pcm16ToUlaw8k, ulawDecodeSample, ulawEncodeSample } from
 import { creerAmbiance, listerAmbiances, telechargerWav } from "./lib/ambiance.js";
 import { creerDoublure } from "./lib/doublure.js";
 import { jetonEleven, urlRealtimeEleven, sansBalisesEleven, creerPartNouvelle } from "./lib/eleven-realtime.js";
-import { PARASITE_RE, peutEtreParasite, peutEtreCorrige, retirerCorrige } from "./lib/parasite.js";
+import { PARASITE_RE, peutEtreParasite, peutEtrePhrase, retirerPhrases, CORRIGE, TRANSMETS, dejaTransmis } from "./lib/parasite.js";
 import { estRelecture, estQuestionEmail, partSure, parleDeLaVille } from "./lib/relecture.js";
 import { configLectureEleven, creerLectureEleven } from "./lib/lecture-eleven.js";
-import { saluerSelonHeure } from "./lib/accueil.js";
+import { saluerSelonHeure, consigneFinAppel } from "./lib/accueil.js";
 import { creerGardeCredits } from "./lib/garde-credits.js";
 import { noteDeTour, marquesDesInstructions } from "./lib/note-de-tour.js";
 import { lireAgences, agenceDeLigne, consigneAgence, champsAppelee } from "./lib/agences.js";
@@ -1078,6 +1078,9 @@ wss.on("connection", (twilio, requete) => {
   // La note de tour a dit que le client CONFIRME l'adresse relue : la reponse suivante perd son « C'est corrigé, merci. »
   // (voir lib/parasite.js, retirerCorrige). Consomme par la premiere reponse qui suit.
   let corrigeAretirer = false;
+  // « Je transmets votre message à l'équipe » deja dit dans l'appel : toute redite en tete de reponse est retiree
+  // (lib/parasite.js, TRANSMETS).
+  let transmisDit = false;
   let parasitesDeSuite = 0;
   // RELECTURE UNIQUE (voir lib/relecture.js) : une premiere relecture de l'email a ete DITE. Tant que la fenetre est
   // ouverte, chaque reponse part a la lecture avec un temps de retard (partSure) et une deuxieme relecture n'est
@@ -1093,15 +1096,16 @@ wss.on("connection", (twilio, requete) => {
     console.log(`[relecture] reponse n°${respSeq} : nouvelle question ou relecture sur l'email jamais lue, « ${RELECTURE_UNIQUE} » a la place ${t()} sid=${callSid}`);
   }
   function envoyerTexteLecture(delta) {
-    if (tamponParasite.seq !== respSeq) { tamponParasite = { seq: respSeq, texte: "", libere: false, envoye: 0, garde: Boolean(RELECTURE_UNIQUE) && relecture.ouverte, corrige: corrigeAretirer }; corrigeAretirer = false; }
+    if (tamponParasite.seq !== respSeq) { tamponParasite = { seq: respSeq, texte: "", libere: false, envoye: 0, garde: Boolean(RELECTURE_UNIQUE) && relecture.ouverte, retenue: (corrigeAretirer || transmisDit) ? { corrige: corrigeAretirer, transmets: transmisDit } : null }; corrigeAretirer = false; }
     if (relectureRemplacee === respSeq) return; // relecture remplacee : la suite de son texte n'est jamais lue
-    if (tamponParasite.corrige) { // retenu tant que le debut peut encore devenir « C'est corrigé, merci. », puis retire
-      const b = tamponParasite;
+    if (tamponParasite.retenue && !tamponParasite.retenueFaite) { // retenu tant que le debut peut encore devenir une phrase interdite, puis retire
+      const b = tamponParasite, r = b.retenue;
       b.texte += delta;
-      if (peutEtreCorrige(b.texte)) return;
-      b.corrige = false; b.corrigeRetire = b.texte !== retirerCorrige(b.texte);
-      if (b.corrigeRetire) console.log(`[corrige] « C'est corrigé » retire apres une confirmation de l'email ${t()} sid=${callSid}`);
-      delta = retirerCorrige(b.texte); b.texte = "";
+      if (peutEtrePhrase(b.texte, [r.corrige && CORRIGE, r.transmets && TRANSMETS].filter(Boolean))) return;
+      const net = retirerPhrases(b.texte, r);
+      b.retenueFaite = true; b.retire = b.texte !== net;
+      if (b.retire) console.log(`[retenue] « ${b.texte.slice(0, b.texte.length - net.length).trim()} » retire en tete de reponse ${t()} sid=${callSid}`);
+      delta = net; b.texte = "";
     }
     if (tamponParasite.garde) {
       const b = tamponParasite;
@@ -1120,9 +1124,9 @@ wss.on("connection", (twilio, requete) => {
   }
   function libererTamponLecture() {
     if (tamponParasite.seq !== respSeq || relectureRemplacee === respSeq) return;
-    if (tamponParasite.corrige) { // toute la reponse tenait dans le debut retenu
-      const b = tamponParasite;
-      b.corrige = false; b.corrigeRetire = b.texte !== retirerCorrige(b.texte); b.texte = retirerCorrige(b.texte);
+    if (tamponParasite.retenue && !tamponParasite.retenueFaite) { // toute la reponse tenait dans le debut retenu
+      const b = tamponParasite, net = retirerPhrases(b.texte, b.retenue);
+      b.retenueFaite = true; b.retire = b.texte !== net; b.texte = net;
     }
     if (tamponParasite.garde) { // fenetre de la relecture unique : le reste retenu part, ou la reponse est remplacee
       const b = tamponParasite;
@@ -1503,7 +1507,8 @@ wss.on("connection", (twilio, requete) => {
     // Le filtre des balises passe aussi sur la reponse ENTIERE : une balise coupee entre deux morceaux du flux
     // (« [Dés » puis « olé] ») echappe au filtre applique morceau par morceau.
     agentBuf = sansBalises(agentBuf).replace(/^\s+/, "");
-    if (tamponParasite.seq === respSeq && tamponParasite.corrigeRetire) agentBuf = retirerCorrige(agentBuf);
+    if (tamponParasite.seq === respSeq && tamponParasite.retire) agentBuf = retirerPhrases(agentBuf, tamponParasite.retenue);
+    if (dejaTransmis(agentBuf)) transmisDit = true;
     if (agentBuf.trim()) consommerEntreeClient();
     const texteReponse = agentBuf;
     // Eleven : l'au revoir a-t-il ete dit en ENTIER (voir end_call dans executerOutils) ? Un au revoir coupe par le client ne compte pas.
@@ -2318,6 +2323,7 @@ wss.on("connection", (twilio, requete) => {
         profilLocal ? pizzeria.contexteAppel() : "",
         consigneAgence(agenceDeLigne(AGENCES, toNumber)),
         consigneNumero(numeroLu),
+        consigneFinAppel(instructionsBase),
         carteAjoutee,
         ENCHAINER_PAR_QUESTION ? "Au téléphone, un silence de ta part laisse le client dans le vide. Ne termine jamais une réponse sur une simple confirmation (« Oui, vingt-deux heures est possible. ») : enchaîne dans la même réponse sur l'étape suivante, par une question. Seul l'au revoir final ne pose pas de question." : "",
         EVITER_FIN_SUR_QUESTION ? "Au téléphone, ta voix avale la fin d'une réponse qui se termine sur une question. Ne finis donc jamais sur le point d'interrogation : après ta question, ajoute toujours deux ou trois mots, variés d'une fois sur l'autre (« Je vous écoute. », « Dites-moi. », « Prenez votre temps. »)." : "",
