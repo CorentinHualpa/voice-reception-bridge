@@ -49,7 +49,7 @@ import { estRelecture, estQuestionEmail, partSure, parleDeLaVille } from "./lib/
 import { configLectureEleven, creerLectureEleven } from "./lib/lecture-eleven.js";
 import { saluerSelonHeure } from "./lib/accueil.js";
 import { creerGardeCredits } from "./lib/garde-credits.js";
-import { noteDeTour } from "./lib/note-de-tour.js";
+import { noteDeTour, marquesDesInstructions } from "./lib/note-de-tour.js";
 import { lireAgences, agenceDeLigne, consigneAgence, champsAppelee } from "./lib/agences.js";
 import { creerFinDeTour } from "./lib/fin-de-tour.mjs";
 import { OUTILS_DE_COMMANDE, consigneClotureCommande, createPizzeria } from "./lib/pizzeria.js";
@@ -1290,7 +1290,7 @@ wss.on("connection", (twilio, requete) => {
     if (surTexte()) { if (pourquoi === "plafond" || pourquoi.startsWith("sur le son")) sonsClient = []; else remplacerSonParTexte(); }
     // Pas de note sur une relance apres outil : elle doit d'abord donner le resultat de l'outil.
     if (NOTE_DE_TOUR && nouveau && !relanceOutilDemandee) {
-      const note = noteDeTour({ nouveau, dialog });
+      const note = noteDeTour({ nouveau, dialog, marques: marquesDesInstructions(sessionDV?.instructions) });
       corrigeAretirer = Boolean(note && note.includes("CONFIRME l'adresse"));
       if (note) {
         grok.send(JSON.stringify({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text: note }] } }));

@@ -63,3 +63,20 @@ ok(!/CONFIRME/.test(noteDeTour({ nouveau: "Non, avec un Z à la fin.", dialog: f
 ok(!/CONFIRME/.test(noteDeTour({ nouveau: "Oui.", dialog: [{ who: "Agent", msg: "Vous êtes dans quelle ville ?" }] })), "un oui hors relecture ne declenche rien");
 ok(estOui("Ouais, parfait.") && !estOui("Non.") && !estOui("Oui mais non, avec deux L"), "estOui");
 console.log(`\n${n} verifications passees (avec le lot du 03/12)`);
+
+// 03/12/2026 nuit : marque ou reference dite par le client, redonnee telle quelle (« KSB et Alim » devenu « une alimentation »).
+import fs from "node:fs";
+import { referencesCitees, marquesDesInstructions } from "../lib/note-de-tour.js";
+const prompt = fs.readFileSync(new URL("./bancs/marques-dany.txt", import.meta.url), "utf8");
+const marques = marquesDesInstructions(prompt);
+ok(marques.includes("KSB") && marques.includes("Grundfos") && marques.includes("Lowara") && marques.includes("Chauvin Arnoux") && !marques.some((m) => /rejette/.test(m)), `marques lues dans les instructions (${marques.length})`);
+const egal = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m} (lu : ${JSON.stringify(a)})`);
+egal(referencesCitees(["Bonjour, je cherche une pompe KSB et Alim pour un réseau de chauffage, il me faudrait un devis."], marques), ["KSB et Alim"], "KSB et Alim garde tel quel");
+egal(referencesCitees(["Une Grundfos Magna 3 de quarante."], marques), ["Grundfos Magna 3"], "marque + modele + chiffre");
+egal(referencesCitees(["un circulateur chauvin arnoux"], marques), ["chauvin arnoux"], "marque en deux mots, minuscules");
+egal(referencesCitees(["Jean Moreau.", "Argenteuil.", "Oui c'est ça.", "OK merci, c'est pour le SAV."], marques), [], "noms, villes, OK et SAV ne declenchent rien");
+egal(referencesCitees(["une pompe KSB", "oui une KSB"], marques), ["KSB"], "pas de doublon");
+const noteKsb = noteDeTour({ nouveau: "Argenteuil.", dialog: [{ who: "Client", msg: "je cherche une pompe KSB et Alim pour un réseau de chauffage" }], marques });
+ok(/« KSB et Alim »/.test(noteKsb) && /tels quels/.test(noteKsb), "la note redonne la reference dite plusieurs tours plus tot");
+ok(!/Marque ou reference/.test(noteDeTour({ nouveau: "Argenteuil.", dialog: [], marques })), "pas de phrase de marque sans marque");
+console.log(`\n${n} verifications passees (avec les marques)`);

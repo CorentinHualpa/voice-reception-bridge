@@ -10,7 +10,7 @@ verifier("numero francais : paires en francais, chiffres en anglais", () => {
   const l = lectureNumero("+33939205867", paireFr);
   assert.equal(l.affiche, "09 39 20 58 67");
   assert.equal(l.fr, "FR(0939205867)");
-  assert.equal(l.en, "zero nine, three nine, two zero, five eight, six seven");
+  assert.equal(l.en, "zero, nine, three, nine, two, zero, five, eight, six, seven");
   assert.equal(l.etranger, false);
 });
 verifier("numero espagnol de Luis : chiffre par chiffre, jamais decoupe a la francaise", () => {
@@ -36,5 +36,6 @@ verifier("consigne : les deux versions, et l'interdit du melange", () => {
   assert.ok(c.includes("en anglais « plus, three"));
   assert.ok(c.includes("numéro étranger"));
   assert.ok(c.includes("Jamais un mélange"));
+  assert.ok(c.includes("jamais « twenty »"));
 });
 console.log(`\n${ok} verifications passees`);
