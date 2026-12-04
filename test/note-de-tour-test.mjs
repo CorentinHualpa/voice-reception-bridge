@@ -136,3 +136,20 @@ const noteCand = noteDeTour({ nouveau: "Kevin Petit.", dialog: [...accueil, { wh
 ok(/commence directement par « Un conseiller vous rappellera au\.\.\. »/.test(noteCand), "Cas C : la lecture du numero ne commence pas par « Je transmets »");
 ok(!/Ta lecture du numero/.test(noteDeTour({ nouveau: "Oui, c'est ça.", dialog: [...accueil, { who: "Client", msg: "J'appelle pour une candidature." }, { who: "Agent", msg: "Je transmets votre message à l'équipe. Un conseiller vous rappellera au zéro six. C'est bien ça ?" }] })), "deja transmis : plus de consigne de lecture");
 console.log(`\n${n} verifications passees (avec le lot v25)`);
+
+// v26 : appel manque, urgence, refus, email non donne, premier tour d'un Cas B, « pardon » dans une vraie question.
+egal(tri("Allô ? Oui, bonjour. J'ai eu un appel manqué de ce numéro."), "appel_manque", "appel manque reconnu");
+ok(/appel manque : tu prends seulement son prenom et son nom/.test(noteDeTour({ nouveau: "Marc Dubois.", dialog: [...accueil, { who: "Client", msg: "J'ai eu un appel manqué de ce numéro." }] })), "appel manque : ni email ni ville");
+egal(tri("Je veux parler à quelqu'un tout de suite, c'est urgent."), "humain", "urgence reconnue");
+ok(/dit d'abord quand l'agence rouvre/.test(noteDeTour({ nouveau: "Je veux parler à quelqu'un tout de suite, c'est urgent.", dialog: accueil })), "urgence : l'heure de reouverture d'abord");
+ok(/sans « Je transmets »/.test(noteDeTour({ nouveau: "Non merci, je rappellerai demain.", dialog: [...accueil, { who: "Agent", msg: "Je peux noter votre demande ?" }] })), "refus : pas de « Je transmets »");
+const demandeMail = [...accueil, { who: "Agent", msg: "Quelle est votre adresse mail pour que le conseiller puisse vous écrire, s'il vous plaît?" }];
+ok(/AUCUNE adresse mail/.test(noteDeTour({ nouveau: "Oui, c'est bien ça.", dialog: demandeMail })), "email demande, rien donne : aucune adresse inventee");
+ok(!/AUCUNE adresse mail/.test(noteDeTour({ nouveau: "jean.moreau@orange.fr.", dialog: demandeMail })), "email donne : pas de note");
+ok(!/AUCUNE adresse mail/.test(noteDeTour({ nouveau: "jean point moreau arobase orange point fr", dialog: demandeMail })), "email dicte en mots : pas de note");
+ok(/Ni « je transmets », ni « très bien »/.test(noteDeTour({ nouveau: "Bonjour, est-ce que vous avez en stock un moteur Leroy-Somer de 4 kW et il coûte combien ?", dialog: accueil })), "premier tour d'un Cas B : reprise puis nom, sans « je transmets »");
+const hesitant = [...accueil, { who: "Client", msg: "Euh, allô ?" }, { who: "Agent", msg: "Oui, je vous écoute." }];
+ok(/simple question/.test(noteDeTour({ nouveau: "Oui, pardon. Vous êtes ouvert samedi ?", dialog: hesitant })), "« Oui, pardon. Vous etes ouvert samedi ? » = simple question");
+ok(!/simple question/.test(noteDeTour({ nouveau: "Pardon ?", dialog: hesitant })), "« Pardon ? » nu = demande de repeter");
+ok(!/simple question/.test(noteDeTour({ nouveau: "Euh, allô ?", dialog: accueil })), "« Euh, allô ? » n'est pas une question");
+console.log(`\n${n} verifications passees (avec le lot v26)`);

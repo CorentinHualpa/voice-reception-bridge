@@ -25,3 +25,7 @@ ok(/OUVERTE en ce moment, jusqu'à dix-sept heures/.test(a("2026-12-07T15:30:00Z
 ok(/rouvre demain/.test(a("2026-12-07T16:30:00Z", sevresTable)), "Sevres lundi 17 h 30 : fermee (Herblay serait ouvert)");
 ok(consigneReouverture("pas de regle", herblayTable, new Date()) === "", "sans regle « Réouverture » dans le prompt : rien");
 console.log(`\n${n} verifications passees`);
+const ven = a("2026-12-04T02:39:00Z");
+ok(/ouvre le lundi, mardi, mercredi, jeudi et vendredi et elle est fermée le samedi et dimanche/.test(ven) && /tu réponds pour le jour demandé/.test(ven), "la consigne dit les jours d'ouverture pour une question sur un autre jour (v26, samedi)");
+ok(/tu réponds pour le jour demandé/.test(a("2026-12-04T09:00:00Z")), "aussi quand l'agence est ouverte");
+console.log(`\n${n} verifications passees (avec les jours)`);

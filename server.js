@@ -49,6 +49,7 @@ import { estRelecture, estQuestionEmail, partSure, parleDeLaVille } from "./lib/
 import { configLectureEleven, creerLectureEleven } from "./lib/lecture-eleven.js";
 import { saluerSelonHeure, consigneFinAppel } from "./lib/accueil.js";
 import { consigneReouverture } from "./lib/reouverture.js";
+import { lignesEcrites } from "./lib/fil.js";
 import { creerGardeCredits } from "./lib/garde-credits.js";
 import { noteDeTour, marquesDesInstructions, phraseMauvaisNumero } from "./lib/note-de-tour.js";
 import { lireAgences, agenceDeLigne, consigneAgence, champsAppelee } from "./lib/agences.js";
@@ -3114,7 +3115,7 @@ wss.on("connection", (twilio, requete) => {
       eot.fermer();
     }
     if (ambiance?.msJoues) console.log(`[ambiance] « ${ambiance.libelle} », ${(ambiance.msJoues / 1000).toFixed(1)} s de fond joues sur l'appel sid=${callSid}`);
-    const lignes = dialog.filter((l) => String(l.msg || "").trim()); // une place reservee a une transcription jamais arrivee reste vide
+    const lignes = lignesEcrites(dialog); // places vides retirees, reponse coupee puis redite fusionnees (lib/fil.js)
     const text = lignes.map((l) => `${l.who} : ${l.msg}`).join("\n");
     console.log(`[call] stop sid=${callSid} lignes=${lignes.length}`);
     if (process.env.JOURNAL_DIALOGUE === "1") console.log(`[dialogue]\n${text}`); // bancs seulement : jamais en production
