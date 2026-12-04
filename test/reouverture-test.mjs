@@ -1,7 +1,7 @@
 // Banc de la reouverture calculee (lib/reouverture.js), sans reseau.
 // node test/reouverture-test.mjs
 import assert from "assert";
-import { consigneReouverture, lireHoraires, heureEnLettres, horairesAgence } from "../lib/reouverture.js";
+import { consigneReouverture, lireHoraires, heureEnLettres, horairesAgence, reponseJourDemande } from "../lib/reouverture.js";
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
 const prompt = "Réouverture : tu connais le jour.\n- Herblay-sur-Seine 95 (siège) : 4 rue Lavoisier. Ouvert du lundi au vendredi, 8h-12h30 et 13h30-18h.\n- Sèvres 92 : 53 bis. Ouvert du lundi au vendredi, 8h-12h et 13h30-17h.";
@@ -29,3 +29,12 @@ const ven = a("2026-12-04T02:39:00Z");
 ok(/ouvre le lundi, mardi, mercredi, jeudi et vendredi et elle est fermée le samedi et dimanche/.test(ven) && /tu réponds pour le jour demandé/.test(ven), "la consigne dit les jours d'ouverture pour une question sur un autre jour (v26, samedi)");
 ok(/tu réponds pour le jour demandé/.test(a("2026-12-04T09:00:00Z")), "aussi quand l'agence est ouverte");
 console.log(`\n${n} verifications passees (avec les jours)`);
+// v27 : la reponse pour un jour precis, calculee (vendredi 04/12 a 4 h 19).
+const j = (phrase, ag = herblayTable) => reponseJourDemande(prompt, ag, phrase, new Date("2026-12-04T03:19:00Z"));
+eq(j("Oui, pardon. Vous êtes ouvert samedi ?"), "Le samedi, l'agence est fermée. Elle est ouverte du lundi au vendredi, de huit heures à douze heures trente, puis de treize heures trente à dix-huit heures.", "samedi : fermee, jours et horaires, sans « ce matin »");
+eq(j("Et vous ouvrez à quelle heure demain ?"), "Demain, samedi, l'agence est fermée. Elle est ouverte du lundi au vendredi, de huit heures à douze heures trente, puis de treize heures trente à dix-huit heures.", "demain vendredi soir = samedi");
+eq(j("Vous êtes ouverts lundi ?"), "Le lundi, l'agence est ouverte de huit heures à douze heures trente, puis de treize heures trente à dix-huit heures.", "lundi : ouverte");
+eq(j("Vous êtes ouvert aujourd'hui ?"), "Aujourd'hui, l'agence est ouverte de huit heures à douze heures trente, puis de treize heures trente à dix-huit heures.", "aujourd'hui vendredi");
+eq(j("Je voudrais un devis pour lundi."), null, "un jour sans question d'ouverture : rien");
+eq(j("C'est urgent, je veux parler à quelqu'un."), null, "pas de jour : rien");
+console.log(`\n${n} verifications passees (avec le jour demande)`);

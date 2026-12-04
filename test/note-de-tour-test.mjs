@@ -153,3 +153,16 @@ ok(/simple question/.test(noteDeTour({ nouveau: "Oui, pardon. Vous êtes ouvert 
 ok(!/simple question/.test(noteDeTour({ nouveau: "Pardon ?", dialog: hesitant })), "« Pardon ? » nu = demande de repeter");
 ok(!/simple question/.test(noteDeTour({ nouveau: "Euh, allô ?", dialog: accueil })), "« Euh, allô ? » n'est pas une question");
 console.log(`\n${n} verifications passees (avec le lot v26)`);
+// v27
+const mecontent = "Bonjour, ça fait trois fois que j'appelle et personne répond. Ma pompe est toujours en réparation chez vous. On devait me rappeler lundi.";
+egal(tri(mecontent), "mecontent", "mecontent reconnu malgre « pompe » et « réparation »");
+const nM = noteDeTour({ nouveau: mecontent, dialog: accueil });
+ok(/Toutes nos excuses pour l'attente/.test(nM) && /JAMAIS d'email ni de ville/.test(nM), "mecontent : excuse d'abord, ni email ni ville");
+ok(!/Toutes nos excuses/.test(noteDeTour({ nouveau: "Paul Girard.", dialog: [...accueil, { who: "Client", msg: mecontent }, { who: "Agent", msg: "Toutes nos excuses pour l'attente. Puis-je avoir votre nom ?" }] })), "excuse dite une fois");
+egal(tri("Bonjour, c'est pour un devis de réparation de moteur."), null, "devis : pas mecontent");
+const lu = [...accueil, { who: "Client", msg: "Je voudrais parler à Damien." }, { who: "Agent", msg: "C'est noté, madame Lambert. Un conseiller vous rappellera au zéro neuf, trente-neuf, vingt, cinquante-huit, soixante-sept. C'est bien ça?" }];
+ok(/SANS relire le numero/.test(noteDeTour({ nouveau: "C'est pour notre rendez-vous de la semaine prochaine.", dialog: lu })), "motif donne au numero lu : pas de seconde lecture");
+ok(!/SANS relire/.test(noteDeTour({ nouveau: "Oui, c'est ça. Merci.", dialog: lu })), "oui au numero : pas de note");
+ok(!/SANS relire/.test(noteDeTour({ nouveau: "Non, c'est le zéro six douze.", dialog: lu })), "numero corrige : pas de note");
+ok(/exactement « Le samedi, l'agence est fermée/.test(noteDeTour({ nouveau: "Vous êtes ouvert samedi ?", dialog: accueil, reponseJour: "Le samedi, l'agence est fermée." })), "jour demande : phrase calculee donnee telle quelle");
+console.log(`\n${n} verifications passees (avec le lot v27)`);

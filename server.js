@@ -48,7 +48,7 @@ import { PARASITE_RE, peutEtreParasite, peutEtrePhrase, retirerPhrases, CORRIGE,
 import { estRelecture, estQuestionEmail, partSure, parleDeLaVille } from "./lib/relecture.js";
 import { configLectureEleven, creerLectureEleven } from "./lib/lecture-eleven.js";
 import { saluerSelonHeure, consigneFinAppel } from "./lib/accueil.js";
-import { consigneReouverture } from "./lib/reouverture.js";
+import { consigneReouverture, reponseJourDemande } from "./lib/reouverture.js";
 import { lignesEcrites } from "./lib/fil.js";
 import { creerGardeCredits } from "./lib/garde-credits.js";
 import { noteDeTour, marquesDesInstructions, phraseMauvaisNumero } from "./lib/note-de-tour.js";
@@ -1296,7 +1296,9 @@ wss.on("connection", (twilio, requete) => {
     if (surTexte()) { if (pourquoi === "plafond" || pourquoi.startsWith("sur le son")) sonsClient = []; else remplacerSonParTexte(); }
     // Pas de note sur une relance apres outil : elle doit d'abord donner le resultat de l'outil.
     if (NOTE_DE_TOUR && nouveau && !relanceOutilDemandee) {
-      const note = noteDeTour({ nouveau, dialog, marques: marquesDesInstructions(sessionDV?.instructions), mauvaisNumero: phraseMauvaisNumero(sessionDV?.instructions) });
+      const instr = sessionDV?.instructions;
+      const reponseJour = /R[ée]ouverture\s*:/.test(String(instr || "")) ? reponseJourDemande(instr, agenceDeLigne(AGENCES, toNumber), nouveau) : null;
+      const note = noteDeTour({ nouveau, dialog, marques: marquesDesInstructions(instr), mauvaisNumero: phraseMauvaisNumero(instr), reponseJour });
       corrigeAretirer = Boolean(note && note.includes("CONFIRME l'adresse"));
       if (note) {
         grok.send(JSON.stringify({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text: note }] } }));
