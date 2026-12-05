@@ -166,3 +166,10 @@ ok(!/SANS relire/.test(noteDeTour({ nouveau: "Oui, c'est ça. Merci.", dialog: l
 ok(!/SANS relire/.test(noteDeTour({ nouveau: "Non, c'est le zéro six douze.", dialog: lu })), "numero corrige : pas de note");
 ok(/exactement « Le samedi, l'agence est fermée/.test(noteDeTour({ nouveau: "Vous êtes ouvert samedi ?", dialog: accueil, reponseJour: "Le samedi, l'agence est fermée." })), "jour demande : phrase calculee donnee telle quelle");
 console.log(`\n${n} verifications passees (avec le lot v27)`);
+// v29 : numero relu par paires en anglais
+const en = "zero, nine, three, nine, two, zero, five, eight, six, seven";
+const villeEn = [{ who: "Agent", msg: "Hello" }, { who: "Agent", msg: "Thank you. Which city are you in, please?" }];
+ok(new RegExp(`call you back at ${en}\. Is that correct\?`).test(noteDeTour({ nouveau: "Paris.", dialog: villeEn, numeroEn: en })), "appel anglais : la lecture du numero donnee mot pour mot");
+ok(!/Call in English/.test(noteDeTour({ nouveau: "Pontoise.", dialog: [...accueil, { who: "Agent", msg: "Vous êtes dans quelle ville, s'il vous plaît?" }], numeroEn: en })), "appel francais : rien");
+ok(!/Call in English/.test(noteDeTour({ nouveau: "Yes.", dialog: [...villeEn, { who: "Agent", msg: `An advisor will call you back at ${en}. Is that correct?` }], numeroEn: en })), "numero deja lu : rien");
+console.log(`\n${n} verifications passees (avec le lot v29)`);

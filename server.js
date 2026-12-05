@@ -936,6 +936,7 @@ wss.on("connection", (twilio, requete) => {
   let premierSon = false, finParoleClientMs = 0; // mesure de la latence percue par l'appelant
   let reponseCoupee = 0;                        // reponse dont l'audio restant est jete
   let rediteInterne = 0;                        // reponse arretee parce qu'elle redisait une de ses phrases (lib/redite-interne.js)
+  let numeroLuAppel = null;                     // lectures du numero de l'appelant (lib/numero-lu.js), pour la note de tour
   // Eleven (21/10/2026, appel de Coq chez Chiara) : apres une coupure de parole il cree parfois, tout seul, des reponses que
   // le pont n'a pas demandees ; l'une d'elles a appele end_call sans un mot et raccroche au nez du client.
   let derniereCoupureMs = 0, reponseSpontanee = false;
@@ -1310,7 +1311,7 @@ wss.on("connection", (twilio, requete) => {
     if (NOTE_DE_TOUR && nouveau && !relanceOutilDemandee) {
       const instr = sessionDV?.instructions;
       const reponseJour = /R[ée]ouverture\s*:/.test(String(instr || "")) ? reponseJourDemande(instr, agenceDeLigne(AGENCES, toNumber), nouveau) : null;
-      const note = noteDeTour({ nouveau, dialog, marques: marquesDesInstructions(instr), mauvaisNumero: phraseMauvaisNumero(instr), reponseJour });
+      const note = noteDeTour({ nouveau, dialog, marques: marquesDesInstructions(instr), mauvaisNumero: phraseMauvaisNumero(instr), reponseJour, numeroEn: numeroLuAppel?.en || null });
       corrigeAretirer = Boolean(note && note.includes("CONFIRME l'adresse"));
       if (note) {
         grok.send(JSON.stringify({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text: note }] } }));
@@ -2324,6 +2325,7 @@ wss.on("connection", (twilio, requete) => {
 
     grok.on("open", () => {
       const numeroLu = lectureNumero(fromNumber, frPhoneSpoken);
+      numeroLuAppel = numeroLu;
       const instructionsBase = sessionDV?.instructions || RECEPTION_PROMPT;
       // LA CARTE DANS LA SESSION (16/09/2026). Branche sur Dale Voz, l'agent cherchait chaque question sur les
       // pizzas dans la base de connaissance : « Je vais vérifier ça pour vous », un outil, puis une seconde
