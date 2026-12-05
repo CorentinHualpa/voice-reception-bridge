@@ -123,7 +123,7 @@ console.log(`\n${n} verifications passees (avec la fin du mauvais numero)`);
 
 // 04/12/2026 (v25) : au revoir, simple question, place de « Je transmets ».
 const cloture = { who: "Agent", msg: "Toute l'équipe de Motralec vous remercie pour votre appel. Un conseiller va rapidement prendre contact avec vous. Très bonne soirée." };
-ok(/deja dite : tu reponds seulement « Au revoir »/.test(noteDeTour({ nouveau: "Merci, au revoir.", dialog: [...accueil, cloture] })), "au revoir apres la cloture : un seul « Au revoir »");
+ok(/deja dite : tu reponds exactement « Au revoir, bonne soirée\. »/.test(noteDeTour({ nouveau: "Merci, au revoir.", dialog: [...accueil, cloture] })), "au revoir apres la cloture : un seul « Au revoir »");
 ok(/cloture UNE seule fois, sans « au revoir »/.test(noteDeTour({ nouveau: "Merci, au revoir.", dialog: [...accueil, { who: "Agent", msg: "Nous ouvrons à huit heures." }] })), "au revoir avant la cloture : la cloture seule");
 ok(!/au revoir/i.test(noteDeTour({ nouveau: "Argenteuil.", dialog: accueil }).replace(/« Argenteuil\. »/, "")), "pas de note d'au revoir sans au revoir");
 const livreur = [...accueil, { who: "Client", msg: "Bonjour, je suis livreur. J'ai une palette pour vous. Il y a quelqu'un ?" }, { who: "Agent", msg: "Il est trois heures, l'agence est fermée." }];
@@ -193,3 +193,9 @@ ok(/SANS relire le numero/.test(noteDeTour({ nouveau: "Non, pas d'email. Rappele
 ok(!/SANS relire le numero/.test(noteDeTour({ nouveau: "Non, c'est pas le bon.", dialog: luV32 })), "vrai non au numero : rien");
 ok(!/SANS relire le numero/.test(noteDeTour({ nouveau: "Non.", dialog: luV32 })), "non seul : rien");
 console.log(`\n${n} verifications passees (avec le lot v32)`);
+// v33 : « Good evening. Goodbye, have a nice evening. » -> l'au revoir donne mot pour mot
+const clotEnSoir = [...villeEn, { who: "Agent", msg: "Thank you for calling Motralec. An advisor will get back to you shortly. Have a nice evening." }];
+ok(/exactement « Goodbye, have a nice evening\. »/.test(noteDeTour({ nouveau: "Thank you. Bye.", dialog: clotEnSoir })), "au revoir anglais mot pour mot, soir");
+ok(/exactement « Au revoir, bonne soirée\. »/.test(noteDeTour({ nouveau: "Merci, au revoir.", dialog: clotFr })), "au revoir francais mot pour mot, soir");
+ok(/exactement « Au revoir, bonne journée\. »/.test(noteDeTour({ nouveau: "Oui.", dialog: [{ who: "Agent", msg: "Bonjour" }, { who: "Agent", msg: "Toute l'équipe de Motralec vous remercie pour votre appel. Très bonne journée." }] })), "acquiescement, journee");
+console.log(`\n${n} verifications passees (avec le lot v33)`);
