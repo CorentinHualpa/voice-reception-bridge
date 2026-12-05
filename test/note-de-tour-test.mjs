@@ -179,3 +179,11 @@ ok(/ta cloture est deja dite/.test(noteDeTour({ nouveau: "Thank you. Bye.", dial
 ok(/ask ONLY for their first and last name/.test(noteDeTour({ nouveau: "I need a quote for a circulating pump for a hotel.", dialog: [{ who: "Agent", msg: "Hello" }, { who: "Agent", msg: "No one is available. What are you calling about?" }] })), "anglais, premier tour Cas B : le nom seul");
 ok(!/ask ONLY/.test(noteDeTour({ nouveau: "John Smith.", dialog: [{ who: "Client", msg: "I need a quote for a pump." }, { who: "Agent", msg: "Could I have your first and last name, please?" }] })), "nom deja demande : rien");
 console.log(`\n${n} verifications passees (avec le lot v30)`);
+// v31 : « Oui. » apres la cloture -> cloture redite en entier
+const clotFr = [{ who: "Agent", msg: "Bonjour" }, { who: "Agent", msg: "Je transmets votre message à l'équipe. Toute l'équipe de Motralec vous remercie pour votre appel. Très bonne soirée." }];
+ok(/il ne fait qu'acquiescer/.test(noteDeTour({ nouveau: "Oui.", dialog: clotFr })), "oui apres la cloture : le seul au revoir");
+ok(/il ne fait qu'acquiescer/.test(noteDeTour({ nouveau: "D'accord, merci beaucoup.", dialog: clotFr })), "d'accord merci apres la cloture : le seul au revoir");
+ok(/il ne fait qu'acquiescer/.test(noteDeTour({ nouveau: "Okay, thanks.", dialog: clotEn })), "okay thanks apres la cloture anglaise");
+ok(!/il ne fait qu'acquiescer/.test(noteDeTour({ nouveau: "Oui, attendez, j'ai oublié de vous dire un truc.", dialog: clotFr })), "nouvelle demande apres la cloture : rien");
+ok(!/il ne fait qu'acquiescer/.test(noteDeTour({ nouveau: "Oui.", dialog: [{ who: "Agent", msg: "Bonjour" }, { who: "Agent", msg: "C'est bien ça?" }] })), "oui avant la cloture : rien");
+console.log(`\n${n} verifications passees (avec le lot v31)`);
