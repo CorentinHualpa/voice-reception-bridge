@@ -105,7 +105,9 @@ const BUSINESS_NAME = process.env.BUSINESS_NAME || "l'entreprise";
 const BUSINESS_DESC = process.env.BUSINESS_DESC || "";
 const N8N_RECAP_URL = process.env.N8N_RECAP_URL || "";
 const ADMIN_KEY = process.env.ADMIN_KEY || ""; // protege le tableau de bord /admin
-const CLOSING_RE = new RegExp(process.env.CLOSING_REGEX || "remercie pour votre appel", "i");
+// v30 (04/12) : en anglais la cloture (« Thank you for calling Motralec ») n'etait jamais reconnue, ni sa variante libre
+// (« An advisor will get back to you shortly ») : apres « Bye », la note faisait redire toute la cloture.
+const CLOSING_RE = new RegExp(process.env.CLOSING_REGEX || "remercie pour votre appel|va rapidement prendre contact|thank you for calling|will get back to you shortly", "i");
 // AU REVOIR APRES LA CLOTURE (Motralec, appel du 03/10/2026) : la cloture dite, l'appelante a repondu « Merci »,
 // l'agent a dit au revoir, puis elle a parle a quelqu'un d'autre dans la piece. Le silence de 8 s qui arme le
 // raccrochage n'est jamais venu, et l'agent lui a repondu (« Avez-vous une autre question… »). Desormais, une

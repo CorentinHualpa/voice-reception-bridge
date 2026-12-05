@@ -173,3 +173,9 @@ ok(new RegExp(`call you back at ${en}\. Is that correct\?`).test(noteDeTour({ no
 ok(!/Call in English/.test(noteDeTour({ nouveau: "Pontoise.", dialog: [...accueil, { who: "Agent", msg: "Vous êtes dans quelle ville, s'il vous plaît?" }], numeroEn: en })), "appel francais : rien");
 ok(!/Call in English/.test(noteDeTour({ nouveau: "Yes.", dialog: [...villeEn, { who: "Agent", msg: `An advisor will call you back at ${en}. Is that correct?` }], numeroEn: en })), "numero deja lu : rien");
 console.log(`\n${n} verifications passees (avec le lot v29)`);
+// v30 : anglais, cloture libre reconnue, premier tour du Cas B
+const clotEn = [...villeEn, { who: "Agent", msg: "Thank you, John. An advisor will get back to you shortly regarding your request for a circulating pump. Have a nice evening." }];
+ok(/ta cloture est deja dite/.test(noteDeTour({ nouveau: "Thank you. Bye.", dialog: clotEn })), "cloture anglaise libre reconnue : pas de seconde cloture");
+ok(/ask ONLY for their first and last name/.test(noteDeTour({ nouveau: "I need a quote for a circulating pump for a hotel.", dialog: [{ who: "Agent", msg: "Hello" }, { who: "Agent", msg: "No one is available. What are you calling about?" }] })), "anglais, premier tour Cas B : le nom seul");
+ok(!/ask ONLY/.test(noteDeTour({ nouveau: "John Smith.", dialog: [{ who: "Client", msg: "I need a quote for a pump." }, { who: "Agent", msg: "Could I have your first and last name, please?" }] })), "nom deja demande : rien");
+console.log(`\n${n} verifications passees (avec le lot v30)`);
