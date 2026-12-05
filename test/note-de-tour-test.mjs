@@ -157,7 +157,7 @@ console.log(`\n${n} verifications passees (avec le lot v26)`);
 const mecontent = "Bonjour, ça fait trois fois que j'appelle et personne répond. Ma pompe est toujours en réparation chez vous. On devait me rappeler lundi.";
 egal(tri(mecontent), "mecontent", "mecontent reconnu malgre « pompe » et « réparation »");
 const nM = noteDeTour({ nouveau: mecontent, dialog: accueil });
-ok(/Toutes nos excuses pour l'attente/.test(nM) && /JAMAIS d'email ni de ville/.test(nM), "mecontent : excuse d'abord, ni email ni ville");
+ok(/exactement « Toutes nos excuses pour l'attente\. Je note votre demande\. Puis-je avoir votre prénom et votre nom/.test(nM) && /JAMAIS d'email ni de ville/.test(nM), "mecontent : excuse d'abord, ni email ni ville");
 ok(!/Toutes nos excuses/.test(noteDeTour({ nouveau: "Paul Girard.", dialog: [...accueil, { who: "Client", msg: mecontent }, { who: "Agent", msg: "Toutes nos excuses pour l'attente. Puis-je avoir votre nom ?" }] })), "excuse dite une fois");
 egal(tri("Bonjour, c'est pour un devis de réparation de moteur."), null, "devis : pas mecontent");
 const lu = [...accueil, { who: "Client", msg: "Je voudrais parler à Damien." }, { who: "Agent", msg: "C'est noté, madame Lambert. Un conseiller vous rappellera au zéro neuf, trente-neuf, vingt, cinquante-huit, soixante-sept. C'est bien ça?" }];
