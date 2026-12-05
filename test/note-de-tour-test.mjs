@@ -187,3 +187,9 @@ ok(/il ne fait qu'acquiescer/.test(noteDeTour({ nouveau: "Okay, thanks.", dialog
 ok(!/il ne fait qu'acquiescer/.test(noteDeTour({ nouveau: "Oui, attendez, j'ai oublié de vous dire un truc.", dialog: clotFr })), "nouvelle demande apres la cloture : rien");
 ok(!/il ne fait qu'acquiescer/.test(noteDeTour({ nouveau: "Oui.", dialog: [{ who: "Agent", msg: "Bonjour" }, { who: "Agent", msg: "C'est bien ça?" }] })), "oui avant la cloture : rien");
 console.log(`\n${n} verifications passees (avec le lot v31)`);
+// v32 : « Non, pas d'email. Rappelez-moi. » au numero lu -> numero relu en entier
+const luV32 = [{ who: "Agent", msg: "Bonjour" }, { who: "Agent", msg: "C'est noté. Un conseiller vous rappellera au zéro neuf, trente-neuf, vingt, cinquante-huit, soixante-sept. C'est bien ça ?" }];
+ok(/SANS relire le numero/.test(noteDeTour({ nouveau: "Non, pas d'email. Rappelez-moi.", dialog: luV32 })), "refus d'email au numero luV32 : pas de seconde lecture");
+ok(!/SANS relire le numero/.test(noteDeTour({ nouveau: "Non, c'est pas le bon.", dialog: luV32 })), "vrai non au numero : rien");
+ok(!/SANS relire le numero/.test(noteDeTour({ nouveau: "Non.", dialog: luV32 })), "non seul : rien");
+console.log(`\n${n} verifications passees (avec le lot v32)`);
